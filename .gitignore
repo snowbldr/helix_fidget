@@ -1,0 +1,6 @@
+*.stl
+*.ply
+*.png
+.idea/
+!makerworld/*.png
+out/
