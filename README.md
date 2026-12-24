@@ -130,15 +130,18 @@ appends to every file name.
 long at the crest, a `-ramp` (30°) climb from the mouth and a `-exit`
 (80°) face on the inside, sitting right against the seated ridge's near
 end (the cutaway showed 1 to 3 mm of play with the lip at 1.8 from the
-mouth; it is at 2.6 now). `-lip asym`: a sphere in, a flat face out.
+mouth; `-lipz` is 2.7 now, which with a 0.2 pocket relief leaves the
+seated cap about 0.27 mm of travel in depth). `-lip asym`: a sphere in, a flat face out.
 `-lip sym`: one sphere, the same ramp both ways, so the cap comes off
 with the twist that put it on. Same crest and `-snap` for all three.
 
 The spring is the tab: `-tab` is its thickness (1.6; 0 cuts no slots
 and leaves the lip on a rigid wall, a pure interference fit) and
-`-tabh` its depth from the mouth (10, the root); the lever is `-tabh` minus the
-lip's 1.8, so thickness counts as the cube and the lever as the
-inverse cube. `-tag` appends to coupon file names so a test set can
+`-tabh` its depth from the mouth (10, the root); the lever is `-tabh` minus
+`-lipz`, so thickness counts as the cube and the lever as the inverse
+cube. The tab is cut free under it as well as behind and beside it, all
+the way to `-tabh` (until 2026-12-24 the channel under it stopped at the
+pocket floor, so every tab was rooted at 6.3 and `-tabh` did nothing). `-tag` appends to coupon file names so a test set can
 share a folder, `-notches` marks a block, and the joint coupon splits
 into `coupon_block` (the pocket block alone, where every variable lives)
 and `coupon_segment` (the finger piece, the same for every block except

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -1367,4 +1368,92 @@ func TestFidgetPocket(t *testing.T) {
 			standaloneChecks(t)
 		})
 	})
+}
+
+// withTabH runs fn with the tab's root depth switched.
+func withTabH(h float64, fn func()) {
+	old := tabH
+	tabH = h
+	defer func() { tabH = old }()
+	fn()
+}
+
+// TestFidgetTabSpring: what the 2026-12-21 review of the joint found
+// wrong, as requirements. The tab is a cantilever from tabH, so it has to
+// be free of the body all the way there: air under it below the pocket
+// floor (the channel used to stop at the floor, which rooted every tab at
+// 6.3 whatever -tabh said), and solid again past tabH. The slot behind
+// it is air everywhere (the lip's body used to poke through a 1.6 tab
+// and bridge the slot at one corner). And the lip holds the seated ridge:
+// with the tip on the floor or at its seat nothing overlaps, and backed
+// out seatPlay from the seat the ridge is already in the lip.
+func TestFidgetTabSpring(t *testing.T) {
+	const seatPlay = 0.1
+	for _, h := range []float64{10, 8.5} {
+		withTabH(h, func() {
+			block := couponJointBlock(lipSnap, 0)
+			half, side := tabAngles()
+			rChan := lensR() + chanClr
+			floor := capPocketD + pocketRelief
+			// under the tab, from the pocket floor to the root
+			tied := 0
+			for z := floor - 0.1; z < h-0.25; z += 0.1 {
+				for deg := -half; deg <= half+0.01; deg += half / 4 {
+					if block.Evaluate(lensPt(rChan-0.2, deg, z, 0)) < 0 {
+						tied++
+					}
+				}
+			}
+			if tied > 0 {
+				t.Errorf("tab to %.1f: tied to the body under it at %d points below the pocket floor (%.1f)", h, tied, floor)
+			}
+			if block.Evaluate(lensPt(rChan-0.2, 0, h+0.4, 0)) > 0 || block.Evaluate(lensPt(rChan+tabT+tabSlot/2, 0, h+0.4, 0)) > 0 {
+				t.Errorf("tab to %.1f: block hollow past the tab's root", h)
+			}
+			// the slot behind the tab
+			webbed, first := 0, ""
+			for z := 0.3; z < h-0.25; z += 0.05 {
+				for deg := -(half + side) * 0.93; deg <= (half+side)*0.93+0.01; deg += (half + side) * 0.93 / 15 { // inside the slot's own edges
+					for rho := rChan + tabT + 0.05; rho < rChan+tabT+tabSlot-0.04; rho += 0.1 {
+						if block.Evaluate(lensPt(rho, deg, z, 0)) < 0 {
+							if webbed == 0 {
+								first = fmt.Sprintf("depth %.2f, %.0f° round the lens, %.2f behind the tab", z, deg, rho-rChan-tabT)
+							}
+							webbed++
+						}
+					}
+				}
+			}
+			if webbed > 0 {
+				t.Errorf("tab to %.1f: %d solid points in the slot behind the tab, the first at %s", h, webbed, first)
+			}
+		})
+	}
+	// the seated ridge against the lip
+	block, seg := couponJointBlock(lipSnap, 0), couponJointSegment()
+	overlap := func(tipD float64) (n int) { // points in both, the tip tipD deep in the pocket
+		for d := 1.0; d < 5; d += 0.05 {
+			for off := -12.0; off <= 12; off += 0.5 {
+				for r := fingerROut + 0.1; r < chanFloor(); r += 0.05 {
+					p := pt(r, -kDegPerMM*d+off, d)
+					q := pt(r, -kDegPerMM*d+off-kDegPerMM*(couponJointL-tipD), d+couponJointL-tipD)
+					if block.Evaluate(p) < 0 && seg.Evaluate(q) < 0 {
+						n++
+					}
+				}
+			}
+		}
+		return
+	}
+	onFloor, seated, backed := overlap(capPocketD+pocketRelief), overlap(capPocketD), overlap(capPocketD-seatPlay)
+	if onFloor > 0 || seated > 0 {
+		t.Errorf("seated ridge: overlaps the lip at %d points on the floor, %d at its seat; it cannot latch", onFloor, seated)
+	}
+	if backed == 0 {
+		t.Errorf("seated ridge: backed out %.2f from its seat it has not met the lip", seatPlay)
+	}
+	if pocketRelief > 0.2+1e-9 {
+		t.Errorf("pocket relief %.2f: the tip can run more than a layer past its seat", pocketRelief)
+	}
+	t.Logf("ridge against the lip: %d points on the floor, %d seated, %d backed out %.2f; free travel in depth at most %.2f", onFloor, seated, backed, seatPlay, pocketRelief+seatPlay)
 }

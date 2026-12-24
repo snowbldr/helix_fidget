@@ -279,7 +279,11 @@ var (
 // helix back from the tip, its ends square across the path, because
 // the ends are the faces the lip works against. The nut's channel is
 // the same lens grown by slotClr like the rest of the slot; the cap's
-// by chanClr, more than capClr so the ridge finds it. The lip is a
+// by chanClr, more than capClr so the ridge finds it, and carried on
+// under the tab as a band tabSlot deep from the pocket floor to tabH:
+// the tab is only a cantilever from tabH if it is free of the body all
+// the way there, and the channel alone stops at the floor, which rooted
+// every tab at 6.3 whatever -tabh said (found 2026-12-21). The lip is a
 // sphere of lipR on the tab's face, lipSnap + chanClr proud of the
 // channel's apex, lipZ in from the mouth. The tab is the arch of
 // channel wall tabT thick over the lens, tabW wide at the apex, cut
@@ -297,7 +301,6 @@ const (
 	ridgeTo     = 3.0
 	chanClr     = 0.15
 	lipR        = 1.2
-	lipZ        = 2.6 // the lip's crest from the mouth: against the seated ridge's near end (capPocketD − ridgeTo = 3), with 0.1 to spare at the foot; at 1.8 the cutaway showed 1 to 3 mm of play
 	tabW        = 3.9 // the channel (ridgeW + 2·chanClr) less 0.4, so the side slots open into it
 	tabSlot     = 0.8
 )
@@ -314,6 +317,17 @@ var (
 	tabT = 1.6
 	tabH = 10.0
 )
+
+// lipZ, -lipz: the lip's crest from the mouth, set so its exit face
+// stands just clear of the seated ridge's near end (capPocketD − ridgeTo
+// = 3 deep): at 1.8 the cutaway showed 1 to 3 mm of play, at 2.6 the
+// ridge backed out 0.14 in depth before it met the face, and at 2.7 it
+// meets it inside 0.1 (TestFidgetTabSpring). The tip can also run
+// pocketRelief past its seat to the pocket floor, so the cap's free
+// travel is that plus this gap: 0.44 in depth before 2026-12-24, 0.25
+// now. Deeper is tighter, until the ridge can no longer get past the
+// lip before the tip is on the floor.
+var lipZ = 2.7
 
 // lensR is the ridge circle's radius, lensC its centre on the finger's
 // centre ray: the circle through the chord's ends on the outer arc and
@@ -708,10 +722,12 @@ func pocketProf(clr float64) *shape.Shape {
 	return p
 }
 
-// tabProf is the U cut around the tab in the finger's frame, drawn
+// tabProf is the cut around the tab in the finger's frame, drawn
 // about the lens centre so every slot meets the arch square: a band
-// behind the tab, and a wedge down each side that starts inside the
-// channel.
+// behind the tab, a wedge down each side that starts inside the
+// channel, and a band under the tab (inside the channel where there is
+// one, and the tab's freedom below the pocket floor, where there is
+// not).
 func tabProf() *shape.Shape {
 	c := v2.XY(lensC(), 0)
 	rChan := lensR() + chanClr
@@ -721,7 +737,8 @@ func tabProf() *shape.Shape {
 	side := tabSlot / rTab * 180 / math.Pi
 	return sector(c, rTab, rOut, -(half+side), half+side).Union(
 		sector(c, rChan-0.3, rOut, half, half+side),
-		sector(c, rChan-0.3, rOut, -(half+side), -half))
+		sector(c, rChan-0.3, rOut, -(half+side), -half),
+		sector(c, rChan-tabSlot, rChan, -(half+side), half+side))
 }
 
 // sector is the annular sector about c between rIn and rOut from
@@ -1385,7 +1402,13 @@ func lipsN(n int, zFace, dir, snap float64) *solid.Solid {
 	// own helical volume (not into the side slots or the wall), and to
 	// below the face (the mouth-side sphere of the asymmetric lip reaches
 	// 2.5 mm each way and came out of the mouth as a blob)
-	wall := math.Max(tabT, 2.5) // with -tab 0 the lip stands on the wall, buried 2.5 into it
+	// with -tab 0 the lip stands on the wall, buried 2.5 into it; on a tab
+	// it stops 0.1 short of the tab's back face (at max(tabT, 2.5) the
+	// bar's corners came through a 1.6 tab and bridged the slot behind it)
+	wall := 2.5
+	if tabT > 0 {
+		wall = tabT - 0.1
+	}
 	tab := solid.Cylinder(2*lipRMouth+8, lensR()+chanClr+wall, 0).CenterAt(v3.XYZ(lensC(), 0, z))
 	placed := lip.Intersect(tab).RotateCopyZ(n).RotateZ(-kDegPerMM * z)
 	a, b := zFace-dir, zFace+dir*(capPocketD+pocketRelief)
@@ -1473,7 +1496,7 @@ const (
 	couponJointL  = 25.0 // the joint coupon's finger segment
 	couponWall    = 3.5  // the joint coupon's wall around its pocket
 	couponBlockT  = 13.0 // the joint coupon's block: the tab slot (tabH 10) and a 3 mm floor
-	pocketRelief  = 0.3  // the pocket floor sits this much past the finger end
+	pocketRelief  = 0.2  // the pocket floor sits this much past the finger end: one layer (0.3 until 2026-12-24; it is free travel for the seated cap)
 )
 
 func fidgetCouponStub() *solid.Solid {
@@ -1617,6 +1640,7 @@ func main() {
 	rampF := flag.Float64("ramp", lipRampDeg, "with -lip bar: the entry ramp's angle to the helix path, degrees")
 	tabF := flag.Float64("tab", tabT, "the cap tab's thickness, mm; 0 = no tab slots, the lip on a rigid wall (a pure interference fit)")
 	tabhF := flag.Float64("tabh", tabH, "the cap tab's depth from the mouth (its root), mm")
+	lipzF := flag.Float64("lipz", lipZ, "the cap lip's crest from the mouth, mm; deeper is less play, until the ridge cannot get past it")
 	tagF := flag.String("tag", "", "appended to the coupon file names, e.g. e90_s0.5")
 	notchF := flag.Int("notches", 0, "identification notches on the joint and cutaway coupon blocks' inner edge at the mouth")
 	exitF := flag.Float64("exit", lipExitDeg, "with -lip asym: the exit face's angle to the helix path, degrees; 90 is a latch")
@@ -1680,7 +1704,7 @@ func main() {
 		return filepath.Join(dev, part+".stl")
 	}
 	slotClr, capClr, fluteDepth, knurlRoot, seatRound = *slotF, *capF, *flute, knobD/2-*flute, *roundF
-	join, lipSnap, padW, lipShape, lipExitDeg, lipRampDeg, tabT, tabH, couponNotches = *joinF, *snapF, *padsF, *lipF, *exitF, *rampF, *tabF, *tabhF, *notchF
+	join, lipSnap, padW, lipShape, lipExitDeg, lipRampDeg, tabT, tabH, lipZ, couponNotches = *joinF, *snapF, *padsF, *lipF, *exitF, *rampF, *tabF, *tabhF, *lipzF, *notchF
 	rim, hubD, finCount, finLead, finShape, finArc, finOff = *rimF, *hubF, *finsF, *finLeadF, *finF, *finArcF, *finOffF
 	want := func(name string) bool {
 		if *only == "" {
